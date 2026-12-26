@@ -201,6 +201,9 @@ function searchNode(root: string, query: SearchQuery): SearchResult {
     }
     const path = posix(relative(root, full))
     const lines = text.split(/\r?\n/)
+    // split produces an empty final part for a trailing newline (and for an empty file).
+    // Neither is a real line; preserve all earlier blank lines.
+    if (lines[lines.length - 1] === '') lines.pop()
     for (let i = 0; i < lines.length; i++) {
       const column = firstMatchColumn(lines[i] ?? '', query, re)
       if (column == null) continue

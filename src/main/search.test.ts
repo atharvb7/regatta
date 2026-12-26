@@ -88,6 +88,45 @@ describe('runSearch: node fallback', () => {
     expect(result.matches.map((m) => m.line)).toEqual([1, 2])
   })
 
+  it.each([
+    { text: '', expected: [] },
+    { text: 'one\n', expected: [] },
+    { text: 'one\n\n', expected: [2] },
+    { text: '\n', expected: [1] },
+    { text: 'one\r\n', expected: [] },
+    { text: 'one\r\n\r\n', expected: [2] },
+    { text: '\r\n', expected: [1] }
+  ])('counts only real blank lines for $text', async ({ text, expected }) => {
+    const root = makeRoot()
+    writeFileSync(join(root, 'lines.txt'), text)
+    const result = await runSearch(root, { text: '^$', regex: true }, noRgEnv)
+    expect(result.engine).toBe('node')
+    expect(result.matches.map((m) => m.line)).toEqual(expected)
+  })
+
+  it('keeps the final line without a newline', async () => {
+    const root = makeRoot()
+    writeFileSync(join(root, 'lines.txt'), 'one\ntwo')
+    const result = await runSearch(root, { text: '^two$', regex: true }, noRgEnv)
+    expect(result.matches).toEqual([{ path: 'lines.txt', line: 2, column: 1, text: 'two' }])
+  })
+
+  it('does not mark one real blank line as truncated at a limit of one', async () => {
+    const root = makeRoot()
+    writeFileSync(join(root, 'lines.txt'), '\n')
+    const result = await runSearch(root, { text: '^$', regex: true, limit: 1 }, noRgEnv)
+    expect(result.matches).toEqual([{ path: 'lines.txt', line: 1, column: 1, text: '' }])
+    expect(result.truncated).toBe(false)
+  })
+
+  it('still marks multiple real blank lines as truncated', async () => {
+    const root = makeRoot()
+    writeFileSync(join(root, 'lines.txt'), '\n\n')
+    const result = await runSearch(root, { text: '^$', regex: true, limit: 1 }, noRgEnv)
+    expect(result.matches).toEqual([{ path: 'lines.txt', line: 1, column: 1, text: '' }])
+    expect(result.truncated).toBe(true)
+  })
+
   it('skips binary files and files over 1 MB', async () => {
     const root = makeRoot()
     writeFileSync(join(root, 'bin.dat'), Buffer.concat([Buffer.from('needle'), Buffer.from([0, 1, 2])]))
